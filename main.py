@@ -20,12 +20,25 @@ try:
 except Exception:
     pass
 
-log_path = os.path.join(os.path.expanduser("~"), "Library", "Logs", "jaso_debug.log")
-try:
-    os.makedirs(os.path.dirname(log_path), exist_ok=True)
-    logging.basicConfig(filename=log_path, level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
-except Exception:
-    logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+def _debug_enabled() -> bool:
+    return os.getenv("JASO_DEBUG", "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def _setup_logging() -> None:
+    # 기본(배포용): 로그 파일 생성 안 함. 개발 시에만 JASO_DEBUG=1 로 켜기.
+    if not _debug_enabled():
+        logging.disable(logging.CRITICAL)
+        return
+    logging.disable(logging.NOTSET)
+    log_path = os.path.join(os.path.expanduser("~"), "Library", "Logs", "jaso_debug.log")
+    try:
+        os.makedirs(os.path.dirname(log_path), exist_ok=True)
+        logging.basicConfig(filename=log_path, level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s', force=True)
+    except Exception:
+        logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s', force=True)
+
+
+_setup_logging()
 
 def normalize_path(path: str):  # 파일 경로를 NFC 유니코드 형식으로 정규화하는 함수
     try:
@@ -159,6 +172,7 @@ class JasoRumpsApp(rumps.App):  # macOS 메뉴 막대 애플리케이션 클래�
 
             # 자동변환 시작시 ~/.env (재)로드
             load_dotenv(os.path.join(home_path, ".env"))
+            _setup_logging()  # ~/.env 안의 JASO_DEBUG=1 도 반영
             JASO_DIRS = os.getenv('JASO_DIRS')
             if JASO_DIRS:
                 paths_to_watch.extend([p.strip() for p in JASO_DIRS.split(",") if p.strip()])
